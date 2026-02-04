@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비전 AI 기반 설비 계측 자동화 시스템 구축 기획안</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Chosen Palette: Industrial Blue & Slate (Trustworthy, Professional, Clean) -->
+    <!-- Application Structure Plan: 
+         1. Dashboard/Overview: High-level summary of goals and current pain points (Interactive Cards).
+         2. System Architecture: Interactive Diagram where users click layers (Field, Edge, Data, Service) to see Tech Specs.
+         3. Budget & ROI Simulator: A dynamic calculator allowing stakeholders to adjust the number of lines/cameras to see estimated costs and investment recovery period.
+         4. Roadmap: Timeline of the implementation phases.
+         This structure transforms the linear report into an explorative tool for decision-makers to understand 'What', 'How', and 'How Much'.
+    -->
+    <!-- Visualization & Content Choices:
+         - Overview: Grid of cards for problems/solutions using FontAwesome icons (Goal: Inform).
+         - Architecture: CSS Grid diagram with hover/click states to reveal detailed specs (Goal: Organize/Inform).
+         - Budget: Dynamic HTML Table updated by JS + Doughnut Chart for cost breakdown (Goal: Calculate/Compare).
+         - ROI: Line Chart showing cumulative cost vs savings over time to visually demonstrate the payback period (Goal: Persuade/Analyze).
+         - Libraries: Chart.js for all graphs. Tailwind for layout. Vanilla JS for logic.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used directly (FontAwesome font icons used). NO Mermaid JS used. -->
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 300px; /* Base height */
+            max-width: 100%;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .nav-item.active {
+            border-bottom: 2px solid #2563eb; /* Blue 600 */
+            color: #2563eb;
+            font-weight: 700;
+        }
+        
+        .arch-box {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .arch-box:hover, .arch-box.selected {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-color: #3b82f6; /* Blue 500 */
+        }
+    </style>
+</head>
+<body class="text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm z-10 shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 text-white p-2 rounded-lg">
+                    <i class="fa-solid fa-industry"></i>
+                </div>
+                <h1 class="text-xl font-bold text-slate-800">Smart Factory Vision AI Plan</h1>
+            </div>
+            <div class="text-sm text-slate-500 hidden sm:block">
+                설비 계측 데이터 자동화 시스템 구축 기획안
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="bg-white border-b border-slate-200 shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-8 overflow-x-auto">
+                <button onclick="app.switchTab('overview')" id="tab-overview" class="nav-item active py-4 px-1 whitespace-nowrap text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">
+                    1. 프로젝트 개요
+                </button>
+                <button onclick="app.switchTab('architecture')" id="tab-architecture" class="nav-item py-4 px-1 whitespace-nowrap text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">
+                    2. 시스템 아키텍처
+                </button>
+                <button onclick="app.switchTab('budget')" id="tab-budget" class="nav-item py-4 px-1 whitespace-nowrap text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">
+                    3. 예산 및 ROI 시뮬레이션
+                </button>
+                <button onclick="app.switchTab('roadmap')" id="tab-roadmap" class="nav-item py-4 px-1 whitespace-nowrap text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">
+                    4. 이행 계획
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6 lg:p-8" id="main-content">
+        <div class="max-w-7xl mx-auto space-y-8">
+
+            <!-- Section 1: Overview -->
+            <section id="section-overview" class="space-y-6">
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                    <h2 class="text-2xl font-bold text-slate-900 mb-4">추진 배경 및 목표</h2>
+                    <p class="text-slate-600 mb-6 leading-relaxed">
+                        본 섹션은 프로젝트의 핵심 목표를 설명합니다. 현재 수기 점검 방식의 한계를 극복하고, 
+                        비전 AI 기술을 도입하여 <strong>데이터 공백 해소, 신뢰성 확보, 안전 관리 강화</strong>를 달성하고자 합니다.
+                        아래 카드를 통해 현재의 문제점과 해결 방안을 확인하세요.
+                    </p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Problem 1 -->
+                        <div class="bg-rose-50 rounded-xl p-6 border border-rose-100">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-bold text-rose-800">데이터 공백 (Data Gap)</h3>
+                                <i class="fa-solid fa-clock text-rose-400 text-xl"></i>
+                            </div>
+                            <ul class="text-sm text-rose-700 space-y-2 mb-4">
+                                <li>• 야간/휴일 설비 상태 추적 불가</li>
+                                <li>• 간헐적 이상 징후 포착 실패</li>
+                            </ul>
+                            <div class="mt-4 pt-4 border-t border-rose-200">
+                                <h4 class="font-bold text-blue-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-arrow-right"></i> 해결: 24/7 모니터링
+                                </h4>
+                                <p class="text-xs text-blue-600 mt-1">상시 무인 계측으로 데이터 사각지대 제거</p>
+                            </div>
+                        </div>
+
+                        <!-- Problem 2 -->
+                        <div class="bg-orange-50 rounded-xl p-6 border border-orange-100">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-bold text-orange-800">신뢰성 저하 (Reliability)</h3>
+                                <i class="fa-solid fa-file-pen text-orange-400 text-xl"></i>
+                            </div>
+                            <ul class="text-sm text-orange-700 space-y-2 mb-4">
+                                <li>• 수기 기록 시 오기입 발생</li>
+                                <li>• 데이터 조작 가능성 존재</li>
+                            </ul>
+                            <div class="mt-4 pt-4 border-t border-orange-200">
+                                <h4 class="font-bold text-blue-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-arrow-right"></i> 해결: AI 자동 인식
+                                </h4>
+                                <p class="text-xs text-blue-600 mt-1">휴먼 에러 0% 도전 (정확도 98% 목표)</p>
+                            </div>
+                        </div>
+
+                        <!-- Problem 3 -->
+                        <div class="bg-slate-100 rounded-xl p-6 border border-slate-200">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-bold text-slate-800">안전 리스크 (Safety)</h3>
+                                <i class="fa-solid fa-triangle-exclamation text-slate-400 text-xl"></i>
+                            </div>
+                            <ul class="text-sm text-slate-700 space-y-2 mb-4">
+                                <li>• 고온/고압 위험 구역 진입</li>
+                                <li>• 단순 반복 작업으로 인한 피로</li>
+                            </ul>
+                            <div class="mt-4 pt-4 border-t border-slate-300">
+                                <h4 class="font-bold text-blue-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-arrow-right"></i> 해결: 비대면 계측
+                                </h4>
+                                <p class="text-xs text-blue-600 mt-1">위험 구역 인력 투입 최소화</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-blue-600 rounded-xl shadow-lg p-6 text-white flex flex-col md:flex-row items-center justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold mb-2">기대 효과 요약</h3>
+                        <p class="text-blue-100 text-sm">연간 약 1,200만원 절감 (인건비) 및 다운타임 15% 감소 예상</p>
+                    </div>
+                    <button onclick="app.switchTab('budget')" class="mt-4 md:mt-0 bg-white text-blue-600 hover:bg-blue-50 px-6 py-2 rounded-lg font-bold transition-colors shadow-sm">
+                        상세 ROI 보기 <i class="fa-solid fa-chart-line ml-2"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Section 2: Architecture -->
+            <section id="section-architecture" class="space-y-6 hidden">
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                    <h2 class="text-2xl font-bold text-slate-900 mb-2">시스템 아키텍처 및 기술 명세</h2>
+                    <p class="text-slate-600 mb-6">
+                        분산형 엣지(Distributed Edge) 구조를 채택하여 네트워크 부하를 줄이고 실시간성을 확보합니다. 
+                        아래 다이어그램의 <strong>각 계층(Layer)을 클릭</strong>하여 상세 하드웨어 및 소프트웨어 사양을 확인하세요.
+                    </p>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <!-- Interactive Diagram -->
+                        <div class="lg:col-span-1 space-y-4">
+                            <!-- Layer 1 -->
+                            <div onclick="app.showSpec('field')" class="arch-box bg-white border-2 border-slate-200 rounded-lg p-4 relative group hover:border-blue-500 selected" id="arch-field">
+                                <div class="absolute -left-3 top-1/2 -translate-y-1/2 bg-slate-200 text-slate-600 text-xs font-bold px-2 py-1 rounded rotate-[-90deg]">FIELD</div>
+                                <div class="ml-4 text-center">
+                                    <i class="fa-solid fa-camera text-3xl text-slate-400 mb-2 group-hover:text-blue-500 transition-colors"></i>
+                                    <h4 class="font-bold text-slate-800">영상 수집 (Camera)</h4>
+                                    <p class="text-xs text-slate-500">설비 계측기 촬영</p>
+                                </div>
+                            </div>
+                            <!-- Arrow -->
+                            <div class="flex justify-center text-slate-300"><i class="fa-solid fa-arrow-down"></i></div>
+                            <!-- Layer 2 -->
+                            <div onclick="app.showSpec('edge')" class="arch-box bg-white border-2 border-slate-200 rounded-lg p-4 relative group hover:border-blue-500" id="arch-edge">
+                                <div class="absolute -left-3 top-1/2 -translate-y-1/2 bg-slate-200 text-slate-600 text-xs font-bold px-2 py-1 rounded rotate-[-90deg]">EDGE</div>
+                                <div class="ml-4 text-center">
+                                    <i class="fa-solid fa-microchip text-3xl text-slate-400 mb-2 group-hover:text-blue-500 transition-colors"></i>
+                                    <h4 class="font-bold text-slate-800">AI 분석 (Edge PC)</h4>
+                                    <p class="text-xs text-slate-500">영상 처리 및 수치화</p>
+                                </div>
+                            </div>
+                             <!-- Arrow -->
+                             <div class="flex justify-center text-slate-300"><i class="fa-solid fa-arrow-down"></i></div>
+                             <!-- Layer 3 -->
+                             <div onclick="app.showSpec('data')" class="arch-box bg-white border-2 border-slate-200 rounded-lg p-4 relative group hover:border-blue-500" id="arch-data">
+                                 <div class="absolute -left-3 top-1/2 -translate-y-1/2 bg-slate-200 text-slate-600 text-xs font-bold px-2 py-1 rounded rotate-[-90deg]">DATA</div>
+                                 <div class="ml-4 text-center">
+                                     <i class="fa-solid fa-database text-3xl text-slate-400 mb-2 group-hover:text-blue-500 transition-colors"></i>
+                                     <h4 class="font-bold text-slate-800">저장 및 중계 (Server)</h4>
+                                     <p class="text-xs text-slate-500">MQTT & InfluxDB</p>
+                                 </div>
+                             </div>
+                             <!-- Arrow -->
+                             <div class="flex justify-center text-slate-300"><i class="fa-solid fa-arrow-down"></i></div>
+                             <!-- Layer 4 -->
+                             <div onclick="app.showSpec('service')" class="arch-box bg-white border-2 border-slate-200 rounded-lg p-4 relative group hover:border-blue-500" id="arch-service">
+                                 <div class="absolute -left-4 top-1/2 -translate-y-1/2 bg-slate-200 text-slate-600 text-xs font-bold px-2 py-1 rounded rotate-[-90deg]">APP</div>
+                                 <div class="ml-4 text-center">
+                                     <i class="fa-solid fa-desktop text-3xl text-slate-400 mb-2 group-hover:text-blue-500 transition-colors"></i>
+                                     <h4 class="font-bold text-slate-800">모니터링 (Grafana)</h4>
+                                     <p class="text-xs text-slate-500">대시보드 및 알람</p>
+                                 </div>
+                             </div>
+                        </div>
+
+                        <!-- Details Panel -->
+                        <div class="lg:col-span-2 bg-slate-50 rounded-xl p-6 border border-slate-200">
+                            <h3 id="spec-title" class="text-xl font-bold text-blue-800 mb-4 border-b pb-2">하드웨어 및 기술 명세</h3>
+                            <div id="spec-content" class="space-y-4">
+                                <!-- Dynamic Content Here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 3: Budget & ROI -->
+            <section id="section-budget" class="space-y-6 hidden">
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                    <h2 class="text-2xl font-bold text-slate-900 mb-2">예산 시뮬레이터 및 ROI 분석</h2>
+                    <p class="text-slate-600 mb-6">
+                        라인 수와 카메라 수를 조절하여 예상 도입 비용과 투자 회수 기간(ROI)을 시뮬레이션 해볼 수 있습니다. 
+                        기본값은 1개 라인, 카메라 10대 기준입니다.
+                    </p>
+
+                    <!-- Simulator Controls -->
+                    <div class="bg-slate-50 p-6 rounded-xl border border-slate-200 mb-8">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">설치 라인 수 (Lines)</label>
+                                <input type="range" id="input-lines" min="1" max="10" value="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" oninput="app.updateSimulation()">
+                                <div class="flex justify-between text-xs text-slate-500 mt-1">
+                                    <span>1 Line</span>
+                                    <span id="val-lines" class="font-bold text-blue-600 text-lg">1</span>
+                                    <span>10 Lines</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">라인 당 카메라 수 (Cameras per Line)</label>
+                                <input type="range" id="input-cams" min="1" max="20" value="10" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" oninput="app.updateSimulation()">
+                                <div class="flex justify-between text-xs text-slate-500 mt-1">
+                                    <span>1대</span>
+                                    <span id="val-cams" class="font-bold text-blue-600 text-lg">10</span>
+                                    <span>20대</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Budget Table & Pie Chart -->
+                        <div class="space-y-6">
+                            <h3 class="text-lg font-bold text-slate-800">예상 소요 예산</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm text-left text-slate-600">
+                                    <thead class="text-xs text-slate-700 uppercase bg-slate-100">
+                                        <tr>
+                                            <th class="px-4 py-3 rounded-l-lg">구분</th>
+                                            <th class="px-4 py-3 text-right">금액 (KRW)</th>
+                                            <th class="px-4 py-3 rounded-r-lg text-right">구성비</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="budget-tbody">
+                                        <!-- Dynamic Rows -->
+                                    </tbody>
+                                    <tfoot class="font-bold text-slate-900 bg-blue-50">
+                                        <tr>
+                                            <td class="px-4 py-3 rounded-l-lg">총 합계 (Total)</td>
+                                            <td class="px-4 py-3 text-right" id="budget-total">0</td>
+                                            <td class="px-4 py-3 rounded-r-lg text-right">100%</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="chart-container h-64 max-w-sm mx-auto">
+                                <canvas id="chart-budget"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- ROI Chart -->
+                        <div class="space-y-6">
+                            <h3 class="text-lg font-bold text-slate-800">투자 회수 기간 (ROI) 예측</h3>
+                            <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 text-sm mb-4">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-slate-600">연간 예상 절감액 (인건비 등):</span>
+                                    <span class="font-bold text-blue-700" id="roi-saving">0 원</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-600">예상 손익분기점 (BEP):</span>
+                                    <span class="font-bold text-green-600" id="roi-period">0 개월</span>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chart-roi"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+             <!-- Section 4: Roadmap -->
+             <section id="section-roadmap" class="space-y-6 hidden">
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                    <h2 class="text-2xl font-bold text-slate-900 mb-6">단계별 이행 계획</h2>
+                    
+                    <div class="relative border-l-4 border-blue-200 ml-4 space-y-10">
+                        <!-- Phase 1 -->
+                        <div class="relative pl-8">
+                            <div class="absolute -left-3.5 top-1 h-6 w-6 rounded-full bg-blue-600 border-4 border-white shadow-sm"></div>
+                            <div class="bg-slate-50 p-5 rounded-lg border border-slate-200 hover:border-blue-300 transition-colors">
+                                <h3 class="font-bold text-lg text-slate-800">Phase 1: PoC (개념 검증)</h3>
+                                <span class="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-1 rounded mt-1 inline-block">기간: 1개월</span>
+                                <ul class="mt-3 text-sm text-slate-600 list-disc list-inside space-y-1">
+                                    <li>대상: 아날로그 압력계 또는 디지털 패널 1~2개</li>
+                                    <li>내용: Python + OpenCV 알고리즘 검증</li>
+                                    <li>목표: 환경 변수(조명, 반사) 인식률 데이터 확보</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Phase 2 -->
+                        <div class="relative pl-8">
+                            <div class="absolute -left-3.5 top-1 h-6 w-6 rounded-full bg-slate-300 border-4 border-white shadow-sm"></div>
+                            <div class="bg-slate-50 p-5 rounded-lg border border-slate-200 hover:border-blue-300 transition-colors">
+                                <h3 class="font-bold text-lg text-slate-800">Phase 2: Pilot 시스템 구축</h3>
+                                <span class="text-xs font-semibold bg-slate-200 text-slate-700 px-2 py-1 rounded mt-1 inline-block">기간: 3개월</span>
+                                <ul class="mt-3 text-sm text-slate-600 list-disc list-inside space-y-1">
+                                    <li>대상: 특정 라인 전체 (카메라 5~10대)</li>
+                                    <li>내용: 엣지 컴퓨터 인프라 및 Grafana 구축</li>
+                                    <li>목표: 24시간 연속 가동 안정성 검증</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Phase 3 -->
+                        <div class="relative pl-8">
+                            <div class="absolute -left-3.5 top-1 h-6 w-6 rounded-full bg-slate-300 border-4 border-white shadow-sm"></div>
+                            <div class="bg-slate-50 p-5 rounded-lg border border-slate-200 hover:border-blue-300 transition-colors">
+                                <h3 class="font-bold text-lg text-slate-800">Phase 3: 전사 확산 및 고도화</h3>
+                                <span class="text-xs font-semibold bg-slate-200 text-slate-700 px-2 py-1 rounded mt-1 inline-block">기간: 6개월 ~</span>
+                                <ul class="mt-3 text-sm text-slate-600 list-disc list-inside space-y-1">
+                                    <li>대상: 전 공장 주요 설비</li>
+                                    <li>내용: MES/ERP 연동, 딥러닝 모델 고도화, Docker 관리</li>
+                                    <li>목표: 스마트 팩토리 표준 모델 정립</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        const app = {
+            state: {
+                currentTab: 'overview',
+                lines: 1,
+                camerasPerLine: 10,
+                unitCosts: {
+                    camera: 450000,
+                    edgePC: 950000, // Supports 3-4 cams
+                    switch: 350000, // Per line
+                    mount: 150000,
+                    devBase: 15000000,
+                    infraBase: 2000000,
+                    installBase: 3000000
+                },
+                charts: {
+                    budget: null,
+                    roi: null
+                }
+            },
+
+            dataSpecs: {
+                field: {
+                    title: "Field Layer: 영상 수집",
+                    content: `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Camera</span>
+                                <span class="font-bold text-slate-700">5MP Industrial GigE</span>
+                                <p class="text-xs text-slate-500 mt-1">Global Shutter 지원 (모션 블러 방지)</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Lens</span>
+                                <span class="font-bold text-slate-700">8~16mm Varifocal</span>
+                                <p class="text-xs text-slate-500 mt-1">C-Mount, 화각 조절 가능</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Filter</span>
+                                <span class="font-bold text-slate-700">CPL (Circular Polarizer)</span>
+                                <p class="text-xs text-slate-500 mt-1">유리 반사광 제거 필수</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Housing</span>
+                                <span class="font-bold text-slate-700">IP67 Enclosure</span>
+                                <p class="text-xs text-slate-500 mt-1">방진/방수/유증기 보호</p>
+                            </div>
+                        </div>
+                    `
+                },
+                edge: {
+                    title: "Edge Layer: AI 분석",
+                    content: `
+                        <div class="space-y-3">
+                            <div class="p-3 bg-white rounded border border-slate-200 flex justify-between items-center">
+                                <div>
+                                    <span class="text-xs text-slate-400 block">H/W Platform</span>
+                                    <span class="font-bold text-slate-700">NVIDIA Jetson Orin Nano (8GB)</span>
+                                </div>
+                                <i class="fa-solid fa-microchip text-slate-300"></i>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">OS & Core</span>
+                                <span class="font-bold text-slate-700">Ubuntu 22.04 LTS / Python 3.10+</span>
+                            </div>
+                            <div class="p-3 bg-blue-50 rounded border border-blue-100">
+                                <span class="text-xs text-blue-500 block font-bold mb-1">AI Models</span>
+                                <ul class="text-sm text-blue-800 list-disc list-inside">
+                                    <li><strong>Detection:</strong> YOLOv8-tiny (경량 객체 탐지)</li>
+                                    <li><strong>Reading:</strong> Custom Angle Algo (바늘형) / PaddleOCR (디지털형)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                data: {
+                    title: "Data Layer: 저장 및 중계",
+                    content: `
+                        <div class="space-y-3">
+                             <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Protocol</span>
+                                <span class="font-bold text-slate-700">MQTT (Eclipse Mosquitto)</span>
+                                <p class="text-xs text-slate-500 mt-1">경량 메시징 프로토콜, 현장 표준</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Database</span>
+                                <span class="font-bold text-slate-700">InfluxDB</span>
+                                <p class="text-xs text-slate-500 mt-1">Time-series DB, 고속 시계열 데이터 저장 최적화</p>
+                            </div>
+                        </div>
+                    `
+                },
+                service: {
+                    title: "Service Layer: 모니터링",
+                    content: `
+                         <div class="space-y-3">
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Visualization</span>
+                                <span class="font-bold text-slate-700">Grafana Dashboard</span>
+                                <p class="text-xs text-slate-500 mt-1">실시간 그래프, 게이지 차트, 상태 모니터링</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-slate-200">
+                                <span class="text-xs text-slate-400 block">Alarm</span>
+                                <span class="font-bold text-slate-700">Threshold Alert</span>
+                                <p class="text-xs text-slate-500 mt-1">임계치 초과 시 SMS/메신저 알림 연동</p>
+                            </div>
+                        </div>
+                    `
+                }
+            },
+
+            init: function() {
+                this.switchTab('overview');
+                this.showSpec('field');
+                // Initial update for simulation will happen when tab is switched to budget
+            },
+
+            switchTab: function(tabId) {
+                this.state.currentTab = tabId;
+                
+                // Update Nav UI
+                document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+                document.getElementById(`tab-${tabId}`).classList.add('active');
+
+                // Update Content UI
+                document.querySelectorAll('section').forEach(el => el.classList.add('hidden'));
+                document.getElementById(`section-${tabId}`).classList.remove('hidden');
+
+                // Trigger Charts if Budget Tab
+                if (tabId === 'budget') {
+                    // Small timeout to ensure DOM is visible for Chart.js
+                    setTimeout(() => this.updateSimulation(), 50);
+                }
+            },
+
+            showSpec: function(specKey) {
+                // UI Highlight
+                document.querySelectorAll('.arch-box').forEach(el => el.classList.remove('selected', 'border-blue-500'));
+                document.getElementById(`arch-${specKey}`).classList.add('selected', 'border-blue-500');
+
+                // Update Content
+                const data = this.dataSpecs[specKey];
+                const contentDiv = document.getElementById('spec-content');
+                document.getElementById('spec-title').innerText = data.title;
+                
+                // Simple fade effect
+                contentDiv.style.opacity = 0;
+                setTimeout(() => {
+                    contentDiv.innerHTML = data.content;
+                    contentDiv.style.opacity = 1;
+                }, 150);
+            },
+
+            calculateCosts: function() {
+                const s = this.state;
+                const totalCameras = s.lines * s.camerasPerLine;
+                // Rule: 1 Edge PC per 3.5 cameras (approx)
+                const edgeCount = Math.ceil(totalCameras / 3.5); 
+                const switchCount = s.lines; // 1 per line
+
+                const hwCost = (totalCameras * s.unitCosts.camera) + 
+                               (edgeCount * s.unitCosts.edgePC) + 
+                               (switchCount * s.unitCosts.switch) + 
+                               (totalCameras * s.unitCosts.mount);
+
+                // Dev costs scale slightly with scale but mostly fixed
+                const devCost = s.unitCosts.devBase;
+                const infraCost = s.unitCosts.infraBase + (s.unitCosts.installBase * s.lines);
+
+                const total = hwCost + devCost + infraCost;
+                
+                // Savings: 1.2M KRW per camera/year equivalent labor saving (simplified from 1200M for 10 cams)
+                const yearlySaving = totalCameras * 1200000; 
+
+                return {
+                    hw: hwCost,
+                    dev: devCost,
+                    infra: infraCost,
+                    total: total,
+                    saving: yearlySaving
+                };
+            },
+
+            updateSimulation: function() {
+                // Get Inputs
+                this.state.lines = parseInt(document.getElementById('input-lines').value);
+                this.state.camerasPerLine = parseInt(document.getElementById('input-cams').value);
+                
+                // Update Display Values
+                document.getElementById('val-lines').innerText = this.state.lines;
+                document.getElementById('val-cams').innerText = this.state.camerasPerLine;
+
+                // Calculate
+                const costs = this.calculateCosts();
+
+                // Update Table
+                const tbody = document.getElementById('budget-tbody');
+                tbody.innerHTML = `
+                    <tr class="bg-white border-b">
+                        <td class="px-4 py-3 font-medium text-slate-900">하드웨어 (H/W)</td>
+                        <td class="px-4 py-3 text-right">${costs.hw.toLocaleString()}</td>
+                        <td class="px-4 py-3 text-right text-slate-500">${Math.round(costs.hw/costs.total*100)}%</td>
+                    </tr>
+                    <tr class="bg-white border-b">
+                        <td class="px-4 py-3 font-medium text-slate-900">개발비 (S/W)</td>
+                        <td class="px-4 py-3 text-right">${costs.dev.toLocaleString()}</td>
+                        <td class="px-4 py-3 text-right text-slate-500">${Math.round(costs.dev/costs.total*100)}%</td>
+                    </tr>
+                    <tr class="bg-white">
+                        <td class="px-4 py-3 font-medium text-slate-900">인프라/설치</td>
+                        <td class="px-4 py-3 text-right">${costs.infra.toLocaleString()}</td>
+                        <td class="px-4 py-3 text-right text-slate-500">${Math.round(costs.infra/costs.total*100)}%</td>
+                    </tr>
+                `;
+                document.getElementById('budget-total').innerText = costs.total.toLocaleString();
+                document.getElementById('roi-saving').innerText = costs.saving.toLocaleString() + " 원";
+
+                // ROI Calculation (Simple)
+                const monthsToBreakeven = (costs.total / (costs.saving / 12)).toFixed(1);
+                document.getElementById('roi-period').innerText = monthsToBreakeven + " 개월";
+
+                // Render Charts
+                this.renderCharts(costs);
+            },
+
+            renderCharts: function(costs) {
+                // 1. Budget Breakdown (Doughnut)
+                const ctxBudget = document.getElementById('chart-budget').getContext('2d');
+                
+                if (this.state.charts.budget) this.state.charts.budget.destroy();
+
+                this.state.charts.budget = new Chart(ctxBudget, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['하드웨어', '개발비', '인프라/설치'],
+                        datasets: [{
+                            data: [costs.hw, costs.dev, costs.infra],
+                            backgroundColor: ['#3b82f6', '#10b981', '#6366f1'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let value = context.raw;
+                                        return value.toLocaleString() + " KRW";
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // 2. ROI Line Chart
+                const ctxRoi = document.getElementById('chart-roi').getContext('2d');
+                if (this.state.charts.roi) this.state.charts.roi.destroy();
+
+                // Generate data for 36 months
+                const labels = [];
+                const costData = [];
+                const savingData = [];
+                let cumulativeSaving = 0;
+                
+                for (let i = 0; i <= 36; i+=3) { // Every 3 months
+                    labels.push(i + '개월');
+                    costData.push(costs.total); // Initial investment stays flat (simplified)
+                    savingData.push(cumulativeSaving);
+                    cumulativeSaving += (costs.saving / 12) * 3;
+                }
+
+                this.state.charts.roi = new Chart(ctxRoi, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: '누적 투자 비용 (Cost)',
+                                data: costData,
+                                borderColor: '#ef4444',
+                                borderDash: [5, 5],
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                fill: false
+                            },
+                            {
+                                label: '누적 절감액 (Benefit)',
+                                data: savingData,
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                borderWidth: 2,
+                                fill: true
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return (value / 10000000).toFixed(0) + '천만';
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ' + context.raw.toLocaleString() + ' KRW';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        };
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>
